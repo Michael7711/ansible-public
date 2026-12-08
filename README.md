@@ -31,4 +31,4 @@ The dotfiles workflow packages plain files with stable archive metadata and veri
 
 ## Licence and attribution
 
-The [example dotfiles licence](examples/LICENSE) applies to the Zsh, Git and tmux examples from Michael Cheung's curated dotfiles. The automation and documentation are pending a repository licence decision.
+The [example dotfiles licence](examples/LICENSE) applies to the Zsh, Git and tmux examples from Michael Cheung's curated dotfiles. The automation and documentation are available under the [MIT licence](LICENSE).
