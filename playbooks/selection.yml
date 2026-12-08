@@ -1,0 +1,10 @@
+---
+- name: Require an explicit target selection
+  ansible.builtin.assert:
+    that:
+      - not (example_inventory | default(false) | bool)
+      - (ansible_limit | default('') | trim | length) > 0
+      - (ansible_play_hosts_all | length) == 1 or (allow_multiple_hosts | default(false) | bool)
+    fail_msg: >-
+      Supply your own inventory and --limit. For multiple hosts, explicitly set
+      allow_multiple_hosts=true.

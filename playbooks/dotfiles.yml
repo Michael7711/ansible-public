@@ -1,0 +1,16 @@
+---
+- name: Preview or apply the reviewed chezmoi release
+  hosts: workstations
+  gather_facts: false
+  become: false
+  serial: 1
+  any_errors_fatal: true
+  pre_tasks:
+    - name: Check host selection before contacting the target
+      ansible.builtin.import_tasks: selection.yml
+
+    - name: Gather the target account and platform facts
+      ansible.builtin.setup:
+        gather_subset: ['!all', '!min', system, user]
+  roles:
+    - role: chezmoi_deploy

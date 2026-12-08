@@ -1,0 +1,32 @@
+[[ -o interactive ]] || return
+
+if [[ -r "$HOME/.config/dotfiles/zsh/path.zsh" ]]; then
+  source "$HOME/.config/dotfiles/zsh/path.zsh"
+fi
+
+# Initialise completion without writing a dump file.
+autoload -Uz compinit
+compinit -D
+
+PROMPT='%n:%~%# '
+
+alias ll='ls -lh'
+alias la='ls -lAh'
+if (( $+commands[eza] )); then
+  alias ll='eza -lh --group-directories-first'
+  alias la='eza -lah --group-directories-first'
+fi
+
+if [[ $OSTYPE == linux* ]]; then
+  # Debian and Ubuntu packages can use the longer executable names.
+  if (( ! $+commands[fd] && $+commands[fdfind] )); then
+    alias fd='fdfind'
+  fi
+  if (( ! $+commands[bat] && $+commands[batcat] )); then
+    alias bat='batcat'
+  fi
+fi
+
+if [[ -r "${ZDOTDIR:-$HOME}/.zshrc.local" ]]; then
+  source "${ZDOTDIR:-$HOME}/.zshrc.local"
+fi

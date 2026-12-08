@@ -1,0 +1,5 @@
+---
+chezmoi_deploy_mode: preview
+chezmoi_deploy_approval: ''
+chezmoi_deploy_binary: /usr/local/bin/chezmoi
+chezmoi_deploy_home: "{{ ansible_facts.user_dir }}"

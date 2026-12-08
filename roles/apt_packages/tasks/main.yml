@@ -1,0 +1,62 @@
+---
+- name: Require a supported distribution and package selection
+  ansible.builtin.assert:
+    that:
+      - >-
+        (ansible_facts.distribution == 'Debian' and ansible_facts.distribution_major_version == '13') or
+        (ansible_facts.distribution == 'Ubuntu' and ansible_facts.distribution_version is match('^(24|26)[.]04([.][0-9]+)?$'))
+      - apt_packages_profile in apt_packages_profiles
+      - apt_packages_optional_profiles | type_debug == 'list'
+      - apt_packages_extra | type_debug == 'list'
+      - apt_packages_optional_profiles | difference(apt_packages_optional.keys() | list) | length == 0
+      - apt_packages_extra | difference(apt_packages_extra_allowlist) | length == 0
+
+- name: Resolve and deduplicate the package selection
+  ansible.builtin.set_fact:
+    apt_packages_selected: >-
+      {{ (apt_packages_profiles[apt_packages_profile] +
+      (apt_packages_optional_profiles | map('extract', apt_packages_optional) | flatten) +
+      apt_packages_extra) | unique | list }}
+
+- name: Check that the selected entries are literal APT package names
+  ansible.builtin.assert:
+    that:
+      - apt_packages_selected | length > 0
+      - apt_packages_selected | reject('match', '^[a-z0-9][a-z0-9+.-]+$') | list | length == 0
+
+- name: Plan and optionally apply the same package selection
+  vars:
+    apt_packages_install: [/usr/bin/apt-get, --no-install-recommends, --no-upgrade, --no-remove]
+  environment:
+    LC_ALL: C
+    DEBIAN_FRONTEND: noninteractive
+  block:
+    - name: Simulate the install using the current APT indexes
+      ansible.builtin.command:
+        argv: "{{ apt_packages_install + ['--simulate', 'install'] + apt_packages_selected }}"
+      check_mode: false
+      changed_when: false
+      register: apt_packages_plan
+
+    - name: Refuse upgrades, removals and unrecognised summaries
+      ansible.builtin.assert:
+        that:
+          - >-
+            apt_packages_plan.stdout is search('(?m)^0 upgraded, [0-9]+ newly installed, 0 to remove( and [0-9]+ not upgraded)?[.]$')
+          - apt_packages_plan.stdout_lines | select('match', '^Remv ') | list | length == 0
+        fail_msg: Review the APT transaction before proceeding.
+
+    - name: Show planned installs
+      ansible.builtin.debug:
+        msg: "{{ apt_packages_plan.stdout_lines | select('match', '^(Inst |0 upgraded,)') | list }}"
+
+    - name: Install packages when explicitly requested and the plan reports additions
+      become: "{{ (ansible_facts.user_uid | int) != 0 }}"
+      ansible.builtin.command:
+        argv: "{{ apt_packages_install + ['--assume-yes', '-o', 'DPkg::Lock::Timeout=180', 'install'] + apt_packages_selected }}"
+      register: apt_packages_result
+      changed_when: apt_packages_result.stdout is search('(?m)^[0-9]+ upgraded, [1-9][0-9]* newly installed,')
+      when:
+        - apt_packages_apply | bool
+        - not ansible_check_mode
+        - apt_packages_plan.stdout is search('(?m)^0 upgraded, [1-9][0-9]* newly installed,')

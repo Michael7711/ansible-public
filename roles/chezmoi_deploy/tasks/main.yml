@@ -1,0 +1,59 @@
+---
+- name: Require a Linux non-root account and a reviewed release digest
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.system == 'Linux'
+      - (ansible_facts.user_uid | int) != 0
+      - chezmoi_deploy_mode in ['preview', 'apply']
+      - chezmoi_deploy_bundle is defined
+      - chezmoi_deploy_sha256 is defined
+      - chezmoi_deploy_sha256 is match('^[0-9a-f]{64}$')
+      - chezmoi_deploy_mode != 'apply' or ansible_check_mode or chezmoi_deploy_approval is match('^[0-9a-f]{64}$')
+
+- name: Stage the release for this operation
+  when: not ansible_check_mode
+  block:
+    - name: Allocate a private temporary directory on the target
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: chezmoi-deploy-
+      register: chezmoi_deploy_stage
+      changed_when: false
+
+    - name: Transfer the release and deployment helper
+      ansible.builtin.copy:
+        src: "{{ item.source }}"
+        dest: "{{ chezmoi_deploy_stage.path }}/{{ item.name }}"
+        mode: '0600'
+      loop:
+        - {source: "{{ chezmoi_deploy_bundle }}", name: release.bundle}
+        - {source: release.py, name: release.py}
+      diff: false
+      changed_when: false
+
+    - name: Verify and preview or apply the staged release
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ chezmoi_deploy_stage.path }}/release.py"
+          - "{{ chezmoi_deploy_mode }}"
+          - "{{ chezmoi_deploy_stage.path }}/release.bundle"
+          - "{{ chezmoi_deploy_sha256 }}"
+          - "{{ chezmoi_deploy_home }}"
+          - "{{ chezmoi_deploy_binary }}"
+        stdin: "{{ chezmoi_deploy_approval | default(' ', true) }}"
+      register: chezmoi_deploy_result
+      changed_when: >-
+        chezmoi_deploy_result.rc == 0 and
+        (chezmoi_deploy_result.stdout | from_json).changed
+
+    - name: Report the plan or result
+      ansible.builtin.debug:
+        msg: "{{ chezmoi_deploy_result.stdout | from_json }}"
+  always:
+    - name: Remove the temporary deployment files
+      ansible.builtin.file:
+        path: "{{ chezmoi_deploy_stage.path }}"
+        state: absent
+      changed_when: false
+      when: chezmoi_deploy_stage.path is defined

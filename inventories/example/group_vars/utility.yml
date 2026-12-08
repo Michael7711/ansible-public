@@ -1,0 +1,4 @@
+---
+apt_packages_profile: minimal
+apt_packages_optional_profiles:
+  - diagnostics

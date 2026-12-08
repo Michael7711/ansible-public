@@ -1,0 +1,15 @@
+---
+- name: Plan or install selected Linux CLI packages
+  hosts: linux
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  pre_tasks:
+    - name: Check host selection before contacting the target
+      ansible.builtin.import_tasks: selection.yml
+
+    - name: Gather distribution facts
+      ansible.builtin.setup:
+        gather_subset: ['!all', '!min', distribution, user]
+  roles:
+    - role: apt_packages

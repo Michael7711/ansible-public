@@ -1,0 +1,4 @@
+---
+apt_packages_profile: standard
+apt_packages_optional_profiles:
+  - developer

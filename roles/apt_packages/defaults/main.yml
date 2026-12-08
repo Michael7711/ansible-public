@@ -1,0 +1,15 @@
+---
+apt_packages_profile: standard
+apt_packages_optional_profiles: []
+apt_packages_extra: []
+apt_packages_apply: false
+
+apt_packages_profiles:
+  minimal: "{{ apt_packages_profiles_minimal }}"
+  standard: "{{ apt_packages_profiles_minimal + ['wget', 'rsync', 'tmux', 'ripgrep', 'fd-find', 'eza', 'less', 'jq', 'iproute2', 'bash-completion', 'python3-argcomplete'] }}"
+  terminal: [fzf, ripgrep, fd-find, eza]
+apt_packages_profiles_minimal: [zsh, git, ca-certificates, curl, fzf, zoxide]
+apt_packages_optional:
+  developer: [bat, git-delta]
+  diagnostics: [btop, htop]
+apt_packages_extra_allowlist: [bat, git-delta, btop, htop]
